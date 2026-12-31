@@ -17,11 +17,26 @@
 - **Music and sound effects** through the board's audio jack, with powered speakers.
 - **Made to be left on.** It plays its demos when nobody is there, dims the screen, and restarts itself if something goes wrong. To switch it off, unplug it.
 
-| | |
-|:---:|:---:|
-| <img src="docs/images/two-players.gif" width="400" alt="Two ships fly over a rocky landscape and shoot at blue walkers"><br>Two players: one with fingers, one with a stick | <img src="docs/images/level.png" width="400" alt="A ship fights between rocks in the sea, with bullets everywhere and a large explosion"><br>One of the demos |
-| <img src="docs/images/title.png" width="400" alt="Title screen with the menu, and arrows, OK and BACK next to it"><br>Title screen | <img src="docs/images/shop.png" width="400" alt="The shop, with four front guns to choose from"><br>The shop |
-| <img src="docs/images/settings.png" width="400" alt="The Graphics page with a list of six detail levels"><br>All six detail levels, including the hidden ones | <img src="docs/images/destruct.png" width="400" alt="Two tanks shoot at each other across hills and buildings"><br>Destruct, the hidden minigame |
+<p align="center">
+  <img src="docs/images/two-players.gif" width="800" alt="Two ships fly over a rocky landscape and shoot at blue walkers">
+</p>
+
+<p align="center"><em>Two players: one with fingers, one with a stick.</em></p>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/level.png" alt="A ship fights between rocks in the sea, with bullets everywhere and a large explosion"><br>One of the demos</td>
+    <td width="50%" align="center"><img src="docs/images/title.png" alt="Title screen with the menu, and arrows, OK and BACK next to it"><br>Title screen</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/shop.png" alt="The shop, with four front guns to choose from"><br>The shop</td>
+    <td width="50%" align="center"><img src="docs/images/settings.png" alt="The Graphics page with a list of six detail levels"><br>All six detail levels, including the hidden ones</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/destruct.png" alt="Two tanks shoot at each other across hills and buildings"><br>Destruct, the hidden minigame</td>
+    <td width="50%" align="center"><img src="docs/images/keyboard.png" alt="On-screen keyboard to the right of the title screen"><br>The keyboard for names and secret words</td>
+  </tr>
+</table>
 
 ## What you need
 
