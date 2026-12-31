@@ -141,4 +141,4 @@ It shows how busy the box is, once per second:
 
 After 30 seconds on the title screen, the game plays its demos. After five minutes without anybody playing, the screen goes down to 10% brightness, also during the demos. Touch it to wake it up. Auto Dim in Setup > Graphics changes the time or switches this off.
 
-"Quit" returns to the title screen, because there is nothing to quit to. To switch the box off, unplug it.
+"Quit" on the title screen restarts the box. To switch it off, unplug it.

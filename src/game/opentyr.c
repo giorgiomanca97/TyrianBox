@@ -1119,8 +1119,8 @@ int tyrian_main(int argc, char *argv[])
 		{
 			if (!titleScreen())
 			{
-				// Player quit from title screen.
-				// TyrianBox: there is nothing to quit to, so show the title screen again.
+				// TyrianBox: this was Back, not Quit. It is easily pressed once too often when
+				// leaving a menu, so show the title screen again.
 				moveTyrianLogoUp = true;
 				continue;
 			}

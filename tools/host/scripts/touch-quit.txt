@@ -1,0 +1,3 @@
+# BACK on the title screen, which only shows it again, then Quit, which restarts the box
+14000 1 press 720,420
++5000 1 press 320,414

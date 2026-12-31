@@ -3641,6 +3641,8 @@ bool titleScreen(void)
 			{
 				fade_black(15);
 
+				JE_tyrianHalt(0);  // TyrianBox: restarts the box
+
 				return false;
 			}
 			default:
