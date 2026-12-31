@@ -1,0 +1,23 @@
+# Pages of the original that draw all the time although nothing changes: high scores, help, the shop,
+# a data cube. The box must only show a new picture when something changed, or once per second.
+14000 1 press 320,312
++4000 1 press 720,420
++3000 1 press 320,338
++3000 1 press 720,300
++3000 1 press 500,300
++3000 1 press 500,300
++3000 1 press 500,300
++3000 1 press 720,420
++3000 1 press 720,420
++3000 1 press 320,286
++4000 1 press 720,420
++3000 1 press 320,258
++3000 1 press 320,158
++2500 1 press 150,150
++2500 1 press 320,206
++9000 1 press 720,300
++3000 1 press 720,300
++3000 1 press 720,210
++400 1 press 720,210
++3000 1 press 720,420
++2000 1 press 720,420

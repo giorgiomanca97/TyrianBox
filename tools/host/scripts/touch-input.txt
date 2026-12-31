@@ -1,0 +1,17 @@
+# The same with fingers: moves the ship faster, hides the buttons and shows them again
+14000 1 press 320,258
++3000 1 press 320,158
++2500 1 press 150,150
++2500 1 press 320,206
++4000 1 press 410,222
++500 1 press 410,222
++2000 1 press 410,316
++500 1 press 410,316
++2000 1 press 410,150
++700 1 press 410,150
++1500 1 press 410,124
++700 1 press 410,124
++1500 1 press 490,124
++1500 1 press 410,316
++700 1 press 410,316
++1500 1 press 720,400

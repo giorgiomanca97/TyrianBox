@@ -1,0 +1,7 @@
+# Switches Christmas on in Setup, which restarts the box. Play it again with the same saves to see it.
+14000 1 press 320,362
++3000 1 press 720,110
++400 1 press 720,110
++800 1 press 720,300
++1500 1 press 720,210
++800 1 press 720,300

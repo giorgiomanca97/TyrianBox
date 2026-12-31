@@ -1,0 +1,10 @@
+# Type the name of a secret ship on the title screen, then play it
+14000 1 left_sidekick 1
++0 1 right_sidekick 1
++1000 1 left_sidekick 0
++0 1 right_sidekick 0
++500 1 type STEALTH
++3000 1 fire tap
++2000 1 fire tap
++3000 1 fire tap
++3000 1 fire 1

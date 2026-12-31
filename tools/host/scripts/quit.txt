@@ -1,0 +1,3 @@
+# Quit from the title screen, which saves the settings
+14000 1 up tap
++1000 1 fire tap

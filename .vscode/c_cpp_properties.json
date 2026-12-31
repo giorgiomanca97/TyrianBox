@@ -1,0 +1,46 @@
+{
+    "version": 4,
+    "env": {
+        "arduino": "${env:LOCALAPPDATA}/Arduino15/packages/arduino",
+        "gigaCore": "${arduino}/hardware/mbed_giga/4.6.0"
+    },
+    "configurations": [
+        {
+            "name": "Arduino GIGA (M7)",
+            "compilerPath": "${arduino}/tools/arm-none-eabi-gcc/7-2017q4/bin/arm-none-eabi-g++.exe",
+            "compilerArgs": [
+                "-mcpu=cortex-m7",
+                "-mthumb",
+                "-mfloat-abi=softfp",
+                "-mfpu=fpv5-d16",
+                "-funsigned-char",
+                "-fno-rtti",
+                "@${gigaCore}/variants/GIGA/defines.txt",
+                "-iprefix${gigaCore}/cores/arduino",
+                "@${gigaCore}/variants/GIGA/includes.txt"
+            ],
+            "intelliSenseMode": "windows-gcc-arm",
+            "cStandard": "gnu11",
+            "cppStandard": "gnu++14",
+            "defines": [
+                "ARDUINO=10607",
+                "ARDUINO_GIGA",
+                "ARDUINO_ARCH_MBED_GIGA",
+                "ARDUINO_ARCH_MBED"
+            ],
+            "includePath": [
+                "${workspaceFolder}",
+                "${gigaCore}/cores/arduino",
+                "${gigaCore}/variants/GIGA",
+                "${gigaCore}/cores/arduino/api/deprecated",
+                "${gigaCore}/cores/arduino/api/deprecated-avr-comp",
+                "${gigaCore}/libraries/Arduino_H7_Video/src",
+                "${gigaCore}/libraries/Portenta_SDRAM/src",
+                "${gigaCore}/libraries/ea_malloc"
+            ],
+            "forcedInclude": [
+                "${gigaCore}/cores/arduino/Arduino.h"
+            ]
+        }
+    ]
+}

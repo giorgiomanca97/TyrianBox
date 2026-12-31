@@ -1,0 +1,19 @@
+# Two players: the second one chooses the touch panel, the first one has a stick.
+# Fingers must move and fire only the second ship, and still open the game's menu.
+14000 1 press 320,258
++3000 1 press 320,302
++2500 1 press 150,150
++2500 1 press 320,206
++4000 1 press 410,254
++500 1 press 410,254
++700 1 press 410,126
++700 1 press 410,126
++6000 1 touch 200,300
++100 1 touch 240,280
++100 1 touch 280,240
++300 1 y -20000
++500 1 y 0
++700 2 touch 720,300
++1500 2 touch up
++500 1 touch up
++500 2 press 100,20

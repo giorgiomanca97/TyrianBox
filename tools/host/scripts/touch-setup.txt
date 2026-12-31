@@ -1,0 +1,12 @@
+# Hides the touch buttons in the Setup menu and shows them again, only with fingers. Then it
+# makes the ship move twice as far as the finger.
+14000 1 press 320,362
++3000 1 press 140,210
++1500 1 press 160,126
++1500 1 press 400,126
++1500 1 press 240,126
++1500 1 press 480,156
++1500 1 press 160,168
++1500 1 press 400,228
++1500 1 press 720,400
++1500 1 press 720,400

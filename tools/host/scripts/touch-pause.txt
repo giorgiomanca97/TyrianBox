@@ -1,0 +1,20 @@
+# Pauses an arcade level while one thumb steers and the other one fires. The pause must last until
+# CONTINUE, whatever the resting thumbs do, and then both must go on without being lifted.
+14000 1 press 320,258
++3000 1 press 320,220
++2500 1 press 320,220
++2500 1 press 320,220
++4000 1 press 410,126
++6000 1 touch 200,300
++100 1 touch 240,280
++500 2 touch 720,420
++1000 3 press 300,20
++500 1 touch 244,284
++500 2 touch 722,424
++3000 2 touch up
++500 3 press 300,20
++500 1 touch 280,240
++300 2 touch 720,420
++1000 1 touch 200,300
++500 1 touch up
++500 2 touch up

@@ -1,0 +1,16 @@
+# The jukebox, only with fingers: another song, then the sounds, then back to the title
+14000 1 press 320,362
++3000 1 press 140,252
++4000 1 press 720,40
++2000 1 press 720,120
++2000 1 press 720,280
++1000 1 press 720,200
++1500 1 press 80,20
++1000 1 press 560,20
++700 1 press 240,20
++1500 1 press 400,20
++700 1 press 240,20
++1500 1 press 80,20
++1000 1 press 720,360
++1500 1 press 720,440
++3000 1 press 720,400

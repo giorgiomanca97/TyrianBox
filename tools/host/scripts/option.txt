@@ -1,0 +1,5 @@
+# Hold the menu button at power-on and type the DOS option YESXMAS
+0 1 menu 1
+1000 1 menu 0
++500 1 type YESXMAS
++500 1 menu tap

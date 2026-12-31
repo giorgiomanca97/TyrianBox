@@ -1,0 +1,15 @@
+# New game, then Options, Save, first slot, type a name and confirm
+14000 1 fire tap
++3000 1 fire tap
++1500 1 fire tap
++1500 1 fire tap
++3000 1 down tap
++500 1 down tap
++500 1 down tap
++500 1 fire tap
++1500 1 down tap
++500 1 fire tap
++1500 1 fire tap
++1500 1 type HI_2000-A
++500 1 menu tap
++1500 1 fire tap

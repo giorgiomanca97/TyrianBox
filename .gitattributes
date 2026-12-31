@@ -1,0 +1,2 @@
+# Every text file has LF, on Windows too: the Linux tools in WSL need it
+* text=auto eol=lf

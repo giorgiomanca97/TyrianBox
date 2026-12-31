@@ -1,0 +1,8 @@
+# Build output, and the PC reference with its frames
+/build/
+
+# Tyrian 2000 data: freeware, but not ours to redistribute
+/data/
+
+# Python keeps compiled files here
+__pycache__/

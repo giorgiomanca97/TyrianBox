@@ -1,0 +1,24 @@
+# Slides through the attack buttons in Super Tyrian. Then the menu of the level opens while a thumb
+# rests on FIRE + SIDEKICKS: in menus, BACK is at that place, and holding both sidekick buttons opens
+# the keyboard. Neither must happen, and the ship must fire again afterwards.
+14000 1 press 720,40
++800 1 press 660,72
++350 1 press 700,168
++350 1 press 740,72
++350 1 press 660,24
++350 1 press 740,72
++350 1 press 660,72
++13500 1 press 720,300
++4000 1 press 720,300
++4000 1 press 720,300
++9000 1 touch 720,420
++1000 1 touch 720,300
++1000 1 touch 720,180
++1000 1 touch 680,60
++1000 1 touch 760,60
++500 1 touch 720,60
++500 1 touch 720,420
++1000 2 press 100,20
++1500 1 touch 722,424
++1500 2 press 720,420
++1500 1 touch up

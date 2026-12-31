@@ -1,0 +1,1150 @@
+/*
+ * OpenTyrian: A modern cross-platform port of Tyrian
+ * Copyright (C) 2007-2009  The OpenTyrian Development Team
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+#include "opentyr.h"
+
+#include "config.h"
+#include "destruct.h"
+#include "editship.h"
+#include "episodes.h"
+#include "file.h"
+#include "font.h"
+#include "fonthand.h"
+#include "helptext.h"
+#include "joystick.h"
+#include "jukebox.h"
+#include "keyboard.h"
+#include "loudness.h"
+#include "mainint.h"
+#include "mouse.h"
+#include "mtrand.h"
+#include "network.h"
+#include "nortsong.h"
+#include "nortvars.h"
+#include "opentyrian_version.h"
+#include "palette.h"
+#include "params.h"
+#include "picload.h"
+#include "sprite.h"
+#include "tyrian2.h"
+#include "varz.h"
+#include "vga256d.h"
+#include "video.h"
+#include "xmas.h"
+
+#include "SDL.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+const char *opentyrian_str = "OpenTyrian2000";
+const char *opentyrian_version = OPENTYRIAN_VERSION;
+
+// TyrianBox: the original's window and scaler settings make no sense on a fixed screen
+static size_t getPicturePickerItemsCount(void)
+{
+	return 2;
+}
+
+static const char *getPicturePickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	(void)buffer, (void)bufferSize;
+
+	return i == 0 ? "Normal" : "Upside Down";
+}
+
+static const char *getOnOffPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	(void)buffer, (void)bufferSize;
+
+	return i == 0 ? "Off" : "On";
+}
+
+static const char *getButtonsPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	snprintf(buffer, bufferSize, i == 0 ? "Hidden" : "Shown");
+	return buffer;
+}
+
+static size_t getTouchSpeedPickerItemsCount(void)
+{
+	return 5;
+}
+
+static const char *getTouchSpeedPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	snprintf(buffer, bufferSize, "%d.%dx", ((int)i + 2) / 2, (int)i % 2 * 5);
+	return buffer;
+}
+
+static const char *getStickPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	snprintf(buffer, bufferSize, i == 0 ? "Digital" : "Analog");
+	return buffer;
+}
+
+static size_t getLevelPickerItemsCount(void)
+{
+	return 11;
+}
+
+static const char *getLevelPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	snprintf(buffer, bufferSize, "%d", (int)i);
+	return buffer;
+}
+
+// The settings of the page Input, which is in Setup and in the Options of a running game
+static const struct
+{
+	size_t (*getPickerItemsCount)(void);
+	const char *(*getPickerItem)(size_t i, char *buffer, size_t bufferSize);
+} inputSettings[INPUT_SETTINGS] =
+{
+	[INPUT_TOUCH_BUTTONS] = { getPicturePickerItemsCount, getButtonsPickerItem },
+	[INPUT_TOUCH_SPEED] = { getTouchSpeedPickerItemsCount, getTouchSpeedPickerItem },
+	[INPUT_SHOW_TOUCHES] = { getPicturePickerItemsCount, getOnOffPickerItem },
+	[INPUT_STICK_TYPE] = { getPicturePickerItemsCount, getStickPickerItem },
+	[INPUT_STICK_SPEED] = { getLevelPickerItemsCount, getLevelPickerItem },
+	[INPUT_STICK_DEAD_ZONE] = { getLevelPickerItemsCount, getLevelPickerItem },
+};
+
+static int getInputSetting(int setting)
+{
+	switch (setting)
+	{
+	case INPUT_TOUCH_BUTTONS: return screen_buttons;
+	case INPUT_TOUCH_SPEED: return touch_speed - 2;
+	case INPUT_SHOW_TOUCHES: return screen_touches;
+	case INPUT_STICK_TYPE: return joystick[0].analog;
+	case INPUT_STICK_SPEED: return joystick[0].sensitivity;
+	default: return joystick[0].threshold;
+	}
+}
+
+static void setInputSetting(int setting, int value)
+{
+	if (setting == INPUT_TOUCH_BUTTONS)
+		screen_buttons = value;
+	if (setting == INPUT_TOUCH_SPEED)
+		touch_speed = value + 2;
+	if (setting == INPUT_SHOW_TOUCHES)
+		screen_touches = value;
+	for (int j = 0; j < joysticks; ++j)
+	{
+		if (setting == INPUT_STICK_TYPE)
+			joystick[j].analog = value;
+		if (setting == INPUT_STICK_SPEED)
+			joystick[j].sensitivity = value;
+		if (setting == INPUT_STICK_DEAD_ZONE)
+			joystick[j].threshold = value;
+	}
+}
+
+const char *inputSettingText(int setting, char *buffer, size_t bufferSize)
+{
+	return inputSettings[setting].getPickerItem(getInputSetting(setting), buffer, bufferSize);
+}
+
+void changeInputSetting(int setting, int steps)
+{
+	const int count = inputSettings[setting].getPickerItemsCount();
+	setInputSetting(setting, (getInputSetting(setting) + steps + count) % count);
+}
+
+static size_t getBrightnessPickerItemsCount(void)
+{
+	return 10;
+}
+
+static const char *getBrightnessPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	snprintf(buffer, bufferSize, "%d%%", 10 * ((int)i + 1));
+	return buffer;
+}
+
+static const int dimMinutes[] = { 1, 2, 5, 15, 30, 0 };  // 0 for never
+
+static size_t getDimPickerItemsCount(void)
+{
+	return COUNTOF(dimMinutes);
+}
+
+static const char *getDimPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	if (dimMinutes[i] == 0)
+		return "Never";
+	snprintf(buffer, bufferSize, dimMinutes[i] == 1 ? "%d Minute" : "%d Minutes", dimMinutes[i]);
+	return buffer;
+}
+
+static size_t dimPlace(void)
+{
+	size_t place = 0;
+	while (dimMinutes[place] != 0 && (screen_dim == 0 || dimMinutes[place] < screen_dim))
+		++place;
+	return place;
+}
+
+static size_t getDetailPickerItemsCount(void)
+{
+	return DETAIL_LEVELS;
+}
+
+static const char *getDetailPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	(void)buffer, (void)bufferSize;
+
+	return detailLevel[detailOrder[i]-1];
+}
+
+static size_t getSpeedPickerItemsCount(void)
+{
+	return GAME_SPEEDS;
+}
+
+static const char *getSpeedPickerItem(size_t i, char *buffer, size_t bufferSize)
+{
+	(void)buffer, (void)bufferSize;
+
+	return gameSpeedText[i];
+}
+
+void setupMenu(void)
+{
+	typedef enum
+	{
+		MENU_ITEM_NONE = 0,
+		MENU_ITEM_DONE,
+		MENU_ITEM_GRAPHICS,
+		MENU_ITEM_SOUND,
+		MENU_ITEM_INPUT,
+		MENU_ITEM_JUKEBOX,
+		MENU_ITEM_CHRISTMAS,
+		MENU_ITEM_DESTRUCT,
+		MENU_ITEM_PICTURE,
+		MENU_ITEM_BRIGHTNESS,
+		MENU_ITEM_DIM,
+		MENU_ITEM_DETAIL,
+		MENU_ITEM_SPEED,
+		MENU_ITEM_SMOOTH,
+		MENU_ITEM_FIRST_INPUT,
+		MENU_ITEM_LAST_INPUT = MENU_ITEM_FIRST_INPUT + INPUT_SETTINGS - 1,
+		MENU_ITEM_MUSIC_VOLUME,
+		MENU_ITEM_SOUND_VOLUME,
+	} MenuItemId;
+
+	typedef enum
+	{
+		MENU_NONE = 0,
+		MENU_SETUP,
+		MENU_GRAPHICS,
+		MENU_SOUND,
+		MENU_INPUT,
+	} MenuId;
+
+	typedef struct
+	{
+		MenuItemId id;
+		const char *name;
+		const char *description;
+		size_t (*getPickerItemsCount)(void);
+		const char *(*getPickerItem)(size_t i, char *buffer, size_t bufferSize);
+	} MenuItem;
+
+	typedef struct
+	{
+		const char *header;
+		const MenuItem items[8];
+	} Menu;
+
+	static const Menu menus[] = {
+		[MENU_SETUP] = {
+			.header = "Setup",
+			.items = {
+				{ MENU_ITEM_GRAPHICS, "Graphics...", "Change the graphics settings." },
+				{ MENU_ITEM_SOUND, "Sound...", "Change the sound settings." },
+				{ MENU_ITEM_INPUT, "Input...", "Change the touch screen and stick settings." },
+				{ MENU_ITEM_JUKEBOX, "Jukebox", "Listen to the music of Tyrian." },
+				{ MENU_ITEM_CHRISTMAS, "Christmas:", "Other graphics and voices. This restarts the box.", getPicturePickerItemsCount, getOnOffPickerItem },
+				// { MENU_ITEM_DESTRUCT, "Destruct", "Play a bonus mini-game." },
+				{ MENU_ITEM_DONE, "Done", "Return to the main menu." },
+				{ -1 }
+			},
+		},
+		[MENU_GRAPHICS] = {
+			.header = "Graphics",
+			.items = {
+				{ MENU_ITEM_PICTURE, "Picture:", "Turn the picture upside down.", getPicturePickerItemsCount, getPicturePickerItem },
+				{ MENU_ITEM_BRIGHTNESS, "Brightness:", "Change the brightness of the screen.", getBrightnessPickerItemsCount, getBrightnessPickerItem },
+				{ MENU_ITEM_DIM, "Auto Dim:", "Darken the screen when nobody plays for this long.", getDimPickerItemsCount, getDimPickerItem },
+				{ MENU_ITEM_DETAIL, "Detail Level:", "Choose how many effects the levels show.", getDetailPickerItemsCount, getDetailPickerItem },
+				{ MENU_ITEM_SPEED, "Game Speed:", "Choose how fast the levels run.", getSpeedPickerItemsCount, getSpeedPickerItem },
+				{ MENU_ITEM_SMOOTH, "Smooth Motion:", "Show more pictures than the original game.", getPicturePickerItemsCount, getOnOffPickerItem },
+				{ MENU_ITEM_DONE, "Done", "Return to the previous menu." },
+				{ -1 }
+			},
+		},
+		[MENU_INPUT] = {
+			.header = "Input",
+			.items = {
+				{ MENU_ITEM_FIRST_INPUT + INPUT_TOUCH_BUTTONS, "Touch Buttons:", "Show or hide the buttons around the picture.", getPicturePickerItemsCount, getButtonsPickerItem },
+				{ MENU_ITEM_FIRST_INPUT + INPUT_TOUCH_SPEED, "Touch Speed:", "How far the ship moves when your finger does.", getTouchSpeedPickerItemsCount, getTouchSpeedPickerItem },
+				{ MENU_ITEM_FIRST_INPUT + INPUT_SHOW_TOUCHES, "Show Touches:", "Draw a ring where a finger touches the screen.", getPicturePickerItemsCount, getOnOffPickerItem },
+				{ MENU_ITEM_FIRST_INPUT + INPUT_STICK_TYPE, "Stick Type:", "Digital sticks always move the ship at the same speed.", getPicturePickerItemsCount, getStickPickerItem },
+				{ MENU_ITEM_FIRST_INPUT + INPUT_STICK_SPEED, "Stick Speed:", "How fast an analog stick moves the ship.", getLevelPickerItemsCount, getLevelPickerItem },
+				{ MENU_ITEM_FIRST_INPUT + INPUT_STICK_DEAD_ZONE, "Stick Dead Zone:", "How far an analog stick can move without any effect.", getLevelPickerItemsCount, getLevelPickerItem },
+				{ MENU_ITEM_DONE, "Done", "Return to the previous menu." },
+				{ -1 }
+			},
+		},
+		[MENU_SOUND] = {
+			.header = "Sound",
+			.items = {
+				{ MENU_ITEM_MUSIC_VOLUME, "Music Volume", "Change volume with the left/right arrow keys." },
+				{ MENU_ITEM_SOUND_VOLUME, "Sound Volume", "Change volume with the left/right arrow keys." },
+				{ MENU_ITEM_DONE, "Done", "Return to the previous menu." },
+				{ -1 }
+			},
+		},
+	};
+
+	char buffer[100];
+
+	if (shopSpriteSheet.data == NULL)
+		JE_loadCompShapes(&shopSpriteSheet, '1');  // need mouse pointer sprites
+
+	bool restart = true;
+
+	MenuId menuParents[COUNTOF(menus)] = { MENU_NONE };
+	size_t selectedMenuItemIndexes[COUNTOF(menus)] = { 0 };
+	MenuId currentMenu = MENU_SETUP;
+	MenuItemId currentPicker = MENU_ITEM_NONE;
+	size_t pickerSelectedIndex = 0;
+
+	const int xCenter = 320 / 2;
+	const int yMenuHeader = 4;
+	const int xMenuItem = 45;
+	const int xMenuItemName = xMenuItem;
+	const int wMenuItemName = 135;
+	const int xMenuItemValue = xMenuItemName + wMenuItemName;
+	const int wMenuItemValue = 95;
+	const int wMenuItem = wMenuItemName + wMenuItemValue;
+	const int yMenuItems = 37;
+	const int dyMenuItems = 21;
+	const int hMenuItem = 13;
+
+	for (; ; )
+	{
+		if (restart)
+		{
+			JE_loadPic(VGAScreen2, 2, false);
+			fill_rectangle_wh(VGAScreen2, 0, 192, 320, 8, 0);
+		}
+
+		// Restore background.
+		memcpy(VGAScreen->pixels, VGAScreen2->pixels, (size_t)VGAScreen->pitch * VGAScreen->h);
+
+		const Menu *menu = &menus[currentMenu];
+
+		// Draw header.
+		draw_font_hv_shadow(VGAScreen, xCenter, yMenuHeader, menu->header, large_font, centered, 15, -3, false, 2);
+
+		int yPicker = 0;
+		const int dyPickerItem = 15;
+		const int dyPickerItemPadding = 2;
+		const int hPickerItem = dyPickerItem - dyPickerItemPadding;
+
+		size_t *const selectedMenuItemIndex = &selectedMenuItemIndexes[currentMenu];
+		const MenuItem *const menuItems = menu->items;
+
+		// Draw menu items.
+
+		size_t menuItemsCount = 0;
+		for (size_t i = 0; menuItems[i].id != (MenuItemId)-1; ++i)
+		{
+			menuItemsCount += 1;
+
+			const MenuItem *const menuItem = &menuItems[i];
+
+			const int y = yMenuItems + dyMenuItems * i;
+
+			const bool selected = i == *selectedMenuItemIndex;
+			const bool disabled = currentPicker != MENU_ITEM_NONE && !selected;
+
+			if (selected)
+				yPicker = y;
+
+			const char *const name = menuItem->name;
+
+			draw_font_hv_shadow(VGAScreen, xMenuItemName, y, name, normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+
+			switch (menuItem->id)
+			{
+			case MENU_ITEM_PICTURE:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getPicturePickerItem(screen_upside_down, buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_BRIGHTNESS:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getBrightnessPickerItem(screen_brightness - 1, buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_DIM:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getDimPickerItem(dimPlace(), buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_DETAIL:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getDetailPickerItem(detailPlace(), buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_SPEED:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getSpeedPickerItem(gameSpeed - 1, buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_SMOOTH:
+			case MENU_ITEM_CHRISTMAS:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, getOnOffPickerItem(menuItem->id == MENU_ITEM_SMOOTH ? screen_smooth : xmas, buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_FIRST_INPUT ... MENU_ITEM_LAST_INPUT:
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, inputSettingText(menuItem->id - MENU_ITEM_FIRST_INPUT, buffer, sizeof(buffer)), normal_font, left_aligned, 15, -3 + (selected ? 2 : 0) + (disabled ? -4 : 0), false, 2);
+				break;
+
+			case MENU_ITEM_MUSIC_VOLUME:
+				JE_barDrawShadow(VGAScreen, xMenuItemValue, y, 1, music_disabled ? 170 : 174, (tyrMusicVolume + 4) / 8, 2, 10);
+				JE_rectangle(VGAScreen, xMenuItemValue - 2, y - 2, xMenuItemValue + 96, y + 11, 242);
+				break;
+
+			case MENU_ITEM_SOUND_VOLUME:
+				JE_barDrawShadow(VGAScreen, xMenuItemValue, y, 1, samples_disabled ? 170 : 174, (fxVolume + 4) / 8, 2, 10);
+				JE_rectangle(VGAScreen, xMenuItemValue - 2, y - 2, xMenuItemValue + 96, y + 11, 242);
+				break;
+
+			default:
+				break;
+			}
+		}
+
+		// Draw status text.
+		JE_textShade(VGAScreen, xMenuItemName, 190, menuItems[*selectedMenuItemIndex].description, 15, 4, PART_SHADE);
+
+		// Draw picker box and items.
+
+		if (currentPicker != MENU_ITEM_NONE)
+		{
+			const MenuItem *selectedMenuItem = &menuItems[*selectedMenuItemIndex];
+			const size_t pickerItemsCount = selectedMenuItem->getPickerItemsCount();
+
+			const int hPicker = dyPickerItem * pickerItemsCount - dyPickerItemPadding;
+			yPicker = MIN(yPicker, 200 - 10 - (hPicker + 5 + 2));
+
+			JE_rectangle(VGAScreen, xMenuItemValue - 5, yPicker- 3, xMenuItemValue + wMenuItemValue + 5 - 1, yPicker + hPicker + 3 - 1, 248);
+			JE_rectangle(VGAScreen, xMenuItemValue - 4, yPicker- 4, xMenuItemValue + wMenuItemValue + 4 - 1, yPicker + hPicker + 4 - 1, 250);
+			JE_rectangle(VGAScreen, xMenuItemValue - 3, yPicker- 5, xMenuItemValue + wMenuItemValue + 3 - 1, yPicker + hPicker + 5 - 1, 248);
+			fill_rectangle_wh(VGAScreen, xMenuItemValue - 2, yPicker - 2, wMenuItemValue + 2 + 2, hPicker + 2 + 2, 224);
+
+			for (size_t i = 0; i < pickerItemsCount; ++i)
+			{
+				const int y = yPicker + dyPickerItem * (int)i;
+
+				const bool selected = i == pickerSelectedIndex;
+
+				const char *value = selectedMenuItem->getPickerItem(i, buffer, sizeof buffer);
+
+				draw_font_hv_shadow(VGAScreen, xMenuItemValue, y, value, normal_font, left_aligned, 15, -3 + (selected ? 2 : 0), false, 2);
+			}
+		}
+
+		if (restart)
+		{
+			mouseCursor = MOUSE_POINTER_NORMAL;
+
+			fade_palette(colors, 10, 0, 255);
+
+			restart = false;
+		}
+
+		service_SDL_events(true);
+
+		JE_mouseStart();
+		JE_showVGA();
+		JE_mouseReplace();
+
+		bool mouseMoved = false;
+		do
+		{
+			SDL_Delay(16);
+
+			Uint16 oldMouseX = mouse_x;
+			Uint16 oldMouseY = mouse_y;
+
+			push_joysticks_as_keyboard();
+			service_SDL_events(false);
+
+			mouseMoved = mouse_x != oldMouseX || mouse_y != oldMouseY;
+		} while (!(newkey || newmouse || mouseMoved));
+
+		if (currentPicker == MENU_ITEM_NONE)
+		{
+			// Handle menu item interaction.
+
+			bool action = false;
+
+			if (mouseMoved || newmouse)
+			{
+				// Find menu item name or value that was hovered or clicked.
+				if (mouse_x >= xMenuItem && mouse_x < xMenuItem + wMenuItem)
+				{
+					for (size_t i = 0; i < menuItemsCount; ++i)
+					{
+						const int yMenuItem = yMenuItems + dyMenuItems * i;
+						if (mouse_y >= yMenuItem && mouse_y < yMenuItem + hMenuItem)
+						{
+							if (*selectedMenuItemIndex != i)
+							{
+								JE_playSampleNum(S_CURSOR);
+
+								*selectedMenuItemIndex = i;
+							}
+
+							if (newmouse && lastmouse_but == SDL_BUTTON_LEFT &&
+							    lastmouse_y >= yMenuItem && lastmouse_y < yMenuItem + hMenuItem)
+							{
+								// Act on menu item via name.
+								if (lastmouse_x >= xMenuItemName && lastmouse_x < xMenuItemName + wMenuItemName)
+								{
+									action = true;
+								}
+
+								// Act on menu item via value.
+								else if (lastmouse_x >= xMenuItemValue && lastmouse_x < xMenuItemValue + wMenuItemValue)
+								{
+									switch (menuItems[*selectedMenuItemIndex].id)
+									{
+									case MENU_ITEM_PICTURE:
+									case MENU_ITEM_BRIGHTNESS:
+									case MENU_ITEM_DIM:
+									case MENU_ITEM_DETAIL:
+									case MENU_ITEM_SPEED:
+									case MENU_ITEM_SMOOTH:
+									case MENU_ITEM_CHRISTMAS:
+									case MENU_ITEM_FIRST_INPUT ... MENU_ITEM_LAST_INPUT:
+									{
+										action = true;
+										break;
+									}
+									case MENU_ITEM_MUSIC_VOLUME:
+									{
+										JE_playSampleNum(S_CURSOR);
+
+										int value = (lastmouse_x - xMenuItemValue) * 255 / (wMenuItemValue - 1);
+										tyrMusicVolume = MIN(MAX(0, value), 255);
+
+										set_volume(tyrMusicVolume, fxVolume);
+										break;
+									}
+									case MENU_ITEM_SOUND_VOLUME:
+									{
+										int value = (lastmouse_x - xMenuItemValue) * 255 / (wMenuItemValue - 1);
+										fxVolume = MIN(MAX(0, value), 255);
+
+										set_volume(tyrMusicVolume, fxVolume);
+
+										JE_playSampleNum(S_CURSOR);
+										break;
+									}
+									default:
+										break;
+									}
+								}
+							}
+
+							break;
+						}
+					}
+				}
+			}
+
+			if (newmouse)
+			{
+				if (lastmouse_but == SDL_BUTTON_RIGHT)
+				{
+					JE_playSampleNum(S_SPRING);
+
+					currentMenu = menuParents[currentMenu];
+				}
+			}
+			else if (newkey)
+			{
+				switch (lastkey_scan)
+				{
+				case SDL_SCANCODE_UP:
+				{
+					JE_playSampleNum(S_CURSOR);
+
+					*selectedMenuItemIndex = *selectedMenuItemIndex == 0
+						? menuItemsCount - 1
+						: *selectedMenuItemIndex - 1;
+					break;
+				}
+				case SDL_SCANCODE_DOWN:
+				{
+					JE_playSampleNum(S_CURSOR);
+
+					*selectedMenuItemIndex = *selectedMenuItemIndex == menuItemsCount - 1
+						? 0
+						: *selectedMenuItemIndex + 1;
+					break;
+				}
+				case SDL_SCANCODE_LEFT:
+				{
+					switch (menuItems[*selectedMenuItemIndex].id)
+					{
+					case MENU_ITEM_MUSIC_VOLUME:
+					{
+						JE_playSampleNum(S_CURSOR);
+
+						JE_changeVolume(&tyrMusicVolume, -8, &fxVolume, 0);
+						break;
+					}
+					case MENU_ITEM_SOUND_VOLUME:
+					{
+						JE_changeVolume(&tyrMusicVolume, 0, &fxVolume, -8);
+
+						JE_playSampleNum(S_CURSOR);
+						break;
+					}
+					default:
+						break;
+					}
+					break;
+				}
+				case SDL_SCANCODE_RIGHT:
+				{
+					switch (menuItems[*selectedMenuItemIndex].id)
+					{
+					case MENU_ITEM_MUSIC_VOLUME:
+					{
+						JE_playSampleNum(S_CURSOR);
+
+						JE_changeVolume(&tyrMusicVolume, 8, &fxVolume, 0);
+						break;
+					}
+					case MENU_ITEM_SOUND_VOLUME:
+					{
+						JE_changeVolume(&tyrMusicVolume, 0, &fxVolume, 8);
+
+						JE_playSampleNum(S_CURSOR);
+						break;
+					}
+					default:
+						break;
+					}
+					break;
+				}
+				case SDL_SCANCODE_SPACE:
+				case SDL_SCANCODE_RETURN:
+				{
+					action = true;
+					break;
+				}
+				case SDL_SCANCODE_ESCAPE:
+				{
+					JE_playSampleNum(S_SPRING);
+
+					currentMenu = menuParents[currentMenu];
+					break;
+				}
+				default:
+					break;
+				}
+			}
+
+			if (action)
+			{
+				const MenuItemId selectedMenuItemId = menuItems[*selectedMenuItemIndex].id;
+
+				switch (selectedMenuItemId)
+				{
+				case MENU_ITEM_DONE:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					currentMenu = menuParents[currentMenu];
+					break;
+				}
+				case MENU_ITEM_GRAPHICS:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					menuParents[MENU_GRAPHICS] = currentMenu;
+					currentMenu = MENU_GRAPHICS;
+					selectedMenuItemIndexes[currentMenu] = 0;
+					break;
+				}
+				case MENU_ITEM_SOUND:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					menuParents[MENU_SOUND] = currentMenu;
+					currentMenu = MENU_SOUND;
+					selectedMenuItemIndexes[currentMenu] = 0;
+					break;
+				}
+				case MENU_ITEM_INPUT:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					menuParents[MENU_INPUT] = currentMenu;
+					currentMenu = MENU_INPUT;
+					selectedMenuItemIndexes[currentMenu] = 0;
+					break;
+				}
+				case MENU_ITEM_JUKEBOX:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					fade_black(10);
+
+					jukebox();
+
+					restart = true;
+					break;
+				}
+				case MENU_ITEM_DESTRUCT:
+				{
+					JE_playSampleNum(S_SELECT);
+
+					fade_black(10);
+
+					JE_destructGame();
+
+					restart = true;
+					break;
+				}
+				case MENU_ITEM_PICTURE:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = screen_upside_down;
+					break;
+				}
+				case MENU_ITEM_BRIGHTNESS:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = screen_brightness - 1;
+					break;
+				}
+				case MENU_ITEM_DIM:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = dimPlace();
+					break;
+				}
+				case MENU_ITEM_DETAIL:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = detailPlace();
+					break;
+				}
+				case MENU_ITEM_SPEED:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = gameSpeed - 1;
+					break;
+				}
+				case MENU_ITEM_SMOOTH:
+				case MENU_ITEM_CHRISTMAS:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = currentPicker == MENU_ITEM_SMOOTH ? screen_smooth : xmas;
+					break;
+				}
+				case MENU_ITEM_FIRST_INPUT ... MENU_ITEM_LAST_INPUT:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					currentPicker = selectedMenuItemId;
+					pickerSelectedIndex = getInputSetting(currentPicker - MENU_ITEM_FIRST_INPUT);
+					break;
+				}
+				case MENU_ITEM_MUSIC_VOLUME:
+				{
+					JE_playSampleNum(S_CLICK);
+
+					music_disabled = !music_disabled;
+					if (!music_disabled)
+						restart_song();
+					break;
+				}
+				case MENU_ITEM_SOUND_VOLUME:
+				{
+					samples_disabled = !samples_disabled;
+
+					JE_playSampleNum(S_CLICK);
+					break;
+				}
+				default:
+					break;
+				}
+			}
+
+			if (currentMenu == MENU_NONE)
+			{
+				fade_black(10);
+
+				return;
+			}
+		}
+		else
+		{
+			const MenuItem *selectedMenuItem = &menuItems[*selectedMenuItemIndex];
+
+			// Handle picker interaction.
+
+			bool action = false;
+
+			if (mouseMoved || newmouse)
+			{
+				const size_t pickerItemsCount = selectedMenuItem->getPickerItemsCount();
+
+				// Find picker item that was hovered clicked.
+				if (mouse_x >= xMenuItemValue && mouse_x < xMenuItemValue + wMenuItemValue)
+				{
+					for (size_t i = 0; i < pickerItemsCount; ++i)
+					{
+						const int yPickerItem = yPicker + dyPickerItem * i;
+
+						if (mouse_y >= yPickerItem && mouse_y < yPickerItem + hPickerItem)
+						{
+							if (pickerSelectedIndex != i)
+							{
+								JE_playSampleNum(S_CURSOR);
+
+								pickerSelectedIndex = i;
+							}
+
+							// Act on picker item.
+							if (newmouse && lastmouse_but == SDL_BUTTON_LEFT &&
+							    lastmouse_x >= xMenuItemValue && lastmouse_y < xMenuItemValue + wMenuItemName &&
+							    lastmouse_y >= yPickerItem && lastmouse_y < yPickerItem + hPickerItem)
+							{
+								action = true;
+							}
+						}
+					}
+				}
+			}
+
+			if (newmouse)
+			{
+				if (lastmouse_but == SDL_BUTTON_RIGHT)
+				{
+					JE_playSampleNum(S_SPRING);
+
+					currentPicker = MENU_ITEM_NONE;
+				}
+			}
+			else if (newkey)
+			{
+				switch (lastkey_scan)
+				{
+				case SDL_SCANCODE_UP:
+				{
+					JE_playSampleNum(S_CURSOR);
+
+					const size_t pickerItemsCount = selectedMenuItem->getPickerItemsCount();
+
+					pickerSelectedIndex = pickerSelectedIndex == 0
+						? pickerItemsCount - 1
+						: pickerSelectedIndex - 1;
+					break;
+				}
+				case SDL_SCANCODE_DOWN:
+				{
+					JE_playSampleNum(S_CURSOR);
+
+					const size_t pickerItemsCount = selectedMenuItem->getPickerItemsCount();
+
+					pickerSelectedIndex = pickerSelectedIndex == pickerItemsCount - 1
+						? 0
+						: pickerSelectedIndex + 1;
+					break;
+				}
+				case SDL_SCANCODE_SPACE:
+				case SDL_SCANCODE_RETURN:
+				{
+					action = true;
+					break;
+				}
+				case SDL_SCANCODE_ESCAPE:
+				{
+					JE_playSampleNum(S_SPRING);
+
+					currentPicker = MENU_ITEM_NONE;
+					break;
+				}
+				default:
+					break;
+				}
+			}
+
+			if (action)
+			{
+				JE_playSampleNum(S_CLICK);
+
+				switch (selectedMenuItem->id)
+				{
+				case MENU_ITEM_PICTURE:
+				{
+					screen_upside_down = pickerSelectedIndex;
+					break;
+				}
+				case MENU_ITEM_BRIGHTNESS:
+				{
+					screen_brightness = pickerSelectedIndex + 1;
+					break;
+				}
+				case MENU_ITEM_DIM:
+				{
+					screen_dim = dimMinutes[pickerSelectedIndex];
+					break;
+				}
+				case MENU_ITEM_DETAIL:
+				{
+					changeDetailLevel((int)pickerSelectedIndex - detailPlace());
+					break;
+				}
+				case MENU_ITEM_SPEED:
+				{
+					changeGameSpeed((int)pickerSelectedIndex - (gameSpeed - 1));
+					break;
+				}
+				case MENU_ITEM_SMOOTH:
+				{
+					screen_smooth = pickerSelectedIndex;
+					break;
+				}
+				case MENU_ITEM_CHRISTMAS:
+				{
+					// The graphics and voices are only loaded at the start
+					if (pickerSelectedIndex != xmas)
+					{
+						christmas_setting = pickerSelectedIndex;
+						save_settings();
+						fade_black(10);
+						exit(0);
+					}
+					break;
+				}
+				case MENU_ITEM_FIRST_INPUT ... MENU_ITEM_LAST_INPUT:
+				{
+					setInputSetting(currentPicker - MENU_ITEM_FIRST_INPUT, pickerSelectedIndex);
+					break;
+				}
+				default:
+					break;
+				}
+
+				currentPicker = MENU_ITEM_NONE;
+			}
+		}
+	}
+}
+
+// TyrianBox: the original saves the settings when it quits, but the box just gets unplugged.
+// Files that didn't change aren't written again.
+void save_settings(void)
+{
+	for (int j = 0; j < joysticks; j++)
+		save_joystick_assignments(&opentyrian_config, j);
+
+	JE_saveConfiguration();
+}
+
+int tyrian_main(int argc, char *argv[])
+{
+	mt_srand(platform_random_seed());
+	allocate_big_arrays();
+
+	printf("\nWelcome to... >> %s %s <<\n\n", opentyrian_str, opentyrian_version);
+
+	printf("Copyright (C) 2022 The OpenTyrian Development Team\n");
+	printf("Copyright (C) 2022 Kaito Sinclaire\n\n");
+
+	printf("This program comes with ABSOLUTELY NO WARRANTY.\n");
+	printf("This is free software, and you are welcome to redistribute it\n");
+	printf("under certain conditions.  See the file COPYING for details.\n\n");
+
+	if (SDL_Init(0))
+	{
+		printf("Failed to initialize SDL: %s\n", SDL_GetError());
+		return -1;
+	}
+
+	// Note for this reorganization:
+	// Tyrian 2000 requires help text to be loaded before the configuration,
+	// because the default high score names are stored in help text
+
+	JE_paramCheck(argc, argv);
+
+	if (!override_xmas) // arg handler may override
+		xmas = xmas_time();
+
+	JE_loadHelpText();
+	/*debuginfo("Help text complete");*/
+
+	JE_loadConfiguration();
+
+	if (christmas_setting && !override_xmas)  // TyrianBox: switched on in Setup, so don't ask
+		xmas = override_xmas = true;
+
+	JE_scanForEpisodes();
+
+	init_video();
+	init_keyboard();
+	init_joysticks();
+	printf("assuming mouse detected\n"); // SDL can't tell us if there isn't one
+
+	if (xmas && (!dir_file_exists(data_dir(), "tyrianc.shp") || !dir_file_exists(data_dir(), "voicesc.snd")))
+	{
+		xmas = false;
+
+		fprintf(stderr, "warning: Christmas is missing.\n");
+	}
+
+	JE_loadPals();
+	JE_loadMainShapeTables(xmas ? "tyrianc.shp" : "tyrian.shp");
+
+	if (xmas && !override_xmas && !xmas_prompt())
+	{
+		xmas = false;
+
+		free_main_shape_tables();
+		JE_loadMainShapeTables("tyrian.shp");
+	}
+
+	/* Default Options */
+	youAreCheating = false;
+	smoothScroll = true;
+	loadDestruct = false;
+
+	if (!audio_disabled)
+	{
+		printf("initializing SDL audio...\n");
+
+		init_audio();
+
+		load_music();
+
+		loadSndFile(xmas);
+	}
+	else
+	{
+		printf("audio disabled\n");
+	}
+
+	if (record_demo)
+		printf("demo recording enabled (input limited to keyboard)\n");
+
+	JE_loadExtraShapes();  /*Editship*/
+
+	if (isNetworkGame)
+	{
+#ifdef WITH_NETWORK
+		if (network_init())
+		{
+			network_tyrian_halt(3, false);
+		}
+#else
+		fprintf(stderr, "OpenTyrian was compiled without networking support.");
+		JE_tyrianHalt(5);
+#endif
+	}
+
+#ifdef NDEBUG
+	if (!isNetworkGame)
+		intro_logos();
+#endif
+
+	for (; ; )
+	{
+		save_settings();
+
+		JE_initPlayerData();
+		JE_sortHighScores();
+
+		play_demo = false;
+		stopped_demo = false;
+
+		gameLoaded = false;
+		jumpSection = false;
+
+#ifdef WITH_NETWORK
+		if (isNetworkGame)
+		{
+			networkStartScreen();
+		}
+		else
+#endif
+		{
+			if (!titleScreen())
+			{
+				// Player quit from title screen.
+				// TyrianBox: there is nothing to quit to, so show the title screen again.
+				moveTyrianLogoUp = true;
+				continue;
+			}
+		}
+
+		if (loadDestruct)
+		{
+			JE_destructGame();
+
+			loadDestruct = false;
+		}
+		else
+		{
+			JE_main();
+
+			if (trentWin)
+			{
+				// Player beat SuperTyrian.
+				break;
+			}
+		}
+	}
+
+	JE_tyrianHalt(0);
+
+	return 0;
+}

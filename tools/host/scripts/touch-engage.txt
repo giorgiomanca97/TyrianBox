@@ -1,0 +1,11 @@
+# Types ENGAGE with a finger and asks for the other difficulty while the screen melts
+14000 1 press 720,40
++800 1 press 660,72
++350 1 press 700,168
++350 1 press 740,72
++350 1 press 660,24
++350 1 press 740,72
++350 1 press 660,72
++2500 1 press 720,40
++3000 1 press 320,240
++3000 1 press 320,150

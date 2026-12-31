@@ -1,0 +1,68 @@
+diff --git a/src/video.c b/src/video.c
+index 8d6d56c..2acbc07 100644
+--- a/src/video.c
++++ b/src/video.c
+@@ -24,6 +24,7 @@
+ #include "video_scale.h"
+ 
+ #include <assert.h>
++#include <malloc.h>
+ #include <stdbool.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -311,8 +312,55 @@ void JE_clr256(SDL_Surface *screen)
+ 	SDL_FillRect(screen, NULL, 0);
+ }
+ 
++// TyrianBox: saves every DUMP_EVERY-th frame in DUMP_DIR as a PPM file and logs heap use
++static void debug_dump(SDL_Surface *s)
++{
++	static int n = 0;
++	static size_t peak = 0;
++
++	const char *dir = getenv("DUMP_DIR");
++	if (dir == NULL)
++		return;
++	const char *every_text = getenv("DUMP_EVERY");
++	int every = every_text != NULL ? atoi(every_text) : 100;
++	if (every < 1)
++		every = 1;
++
++	struct mallinfo2 m = mallinfo2();  // glibc 2.33 or later
++	size_t used = m.uordblks + m.hblkhd;
++	if (used > peak)
++		peak = used;
++
++	if (n % every == 0)
++	{
++		char path[500];
++		snprintf(path, sizeof(path), "%s/f%05d.ppm", dir, n);
++		FILE *f = fopen(path, "wb");
++		if (f == NULL)
++		{
++			perror(path);
++			exit(EXIT_FAILURE);
++		}
++		fprintf(f, "P6 320 200 255\n");
++		for (int y = 0; y < 200; y++)
++		{
++			for (int x = 0; x < 320; x++)
++			{
++				Uint32 c = rgb_palette[((Uint8 *)s->pixels)[y * s->pitch + x]];
++				fputc(c >> 16, f);
++				fputc(c >> 8, f);
++				fputc(c, f);
++			}
++		}
++		fclose(f);
++		fprintf(stderr, "frame %d t=%u heap=%zu peak=%zu\n", n, SDL_GetTicks(), used, peak);
++	}
++	n++;
++}
++
+ void JE_showVGA(void) 
+ { 
++	debug_dump(VGAScreen);
+ 	scale_and_flip(VGAScreen); 
+ }
+ 
